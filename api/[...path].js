@@ -57,7 +57,6 @@ async function db(path, options = {}) {
     ...options,
     headers: {
       apikey: SUPABASE_SECRET,
-      Authorization: "Bearer " + SUPABASE_SECRET,
       "Content-Type": "application/json",
       ...(options.headers || {})
     }
