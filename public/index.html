@@ -48,4 +48,46 @@ function download(p){if(!p?.url)return;const a=document.createElement('a');a.hre
 $('generate').onclick=generate;$('again').onclick=generate;$('downloadAll').onclick=()=>S.photos.filter(p=>p.status==='done').forEach((p,i)=>setTimeout(()=>download(p),i*350));
 $('copyTitle').onclick=()=>navigator.clipboard.writeText($('title').value).then(()=>alert('Titolo copiato'));$('copyDescription').onclick=()=>navigator.clipboard.writeText($('description').value).then(()=>alert('Descrizione copiata'));
 fetch('/api/health').then(r=>r.json()).then(d=>{$('health').textContent=d.configured?'AI collegata':'Configura GEMINI_API_KEY';$('health').className='rounded-full px-3 py-1 text-xs '+(d.configured?'bg-emerald-50 text-emerald-700':'bg-amber-50 text-amber-700')}).catch(()=>$('health').textContent='Backend non raggiungibile');
-</script></body></html>
+</script>
+<style>
+#licenseGate{position:fixed;inset:0;z-index:100;background:rgba(15,23,42,.94);display:flex;align-items:center;justify-content:center;padding:20px}
+#licenseGate .gate-card{width:100%;max-width:430px;background:white;border-radius:22px;padding:28px;box-shadow:0 25px 80px #0005}
+</style>
+<div id="licenseGate">
+ <div class="gate-card">
+  <div class="mb-3 text-center text-4xl">🔐</div>
+  <h2 class="text-center text-xl font-bold">Attiva Vinted Studio AI</h2>
+  <p class="mt-2 text-center text-sm text-slate-500">Inserisci la tua chiave personale per accedere allo studio.</p>
+  <form id="licenseForm" class="mt-5 space-y-3">
+   <input id="licenseKey" autocomplete="off" required placeholder="VSAI-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" class="w-full rounded-xl border p-3 text-sm uppercase">
+   <button id="licenseSubmit" class="w-full rounded-xl bg-vinted-500 p-3 font-semibold text-white">Attiva licenza</button>
+   <p id="licenseError" class="hidden rounded-lg bg-red-50 p-3 text-sm text-red-700"></p>
+  </form>
+  <p class="mt-4 text-center text-xs text-slate-400">Hai acquistato una licenza? Usa la chiave ricevuta via email.</p>
+ </div>
+</div>
+<script>
+(async function(){
+ const gate=document.getElementById('licenseGate');
+ const form=document.getElementById('licenseForm');
+ const input=document.getElementById('licenseKey');
+ const error=document.getElementById('licenseError');
+ const submit=document.getElementById('licenseSubmit');
+ try{
+  const r=await fetch('/api/license/status');
+  if(r.ok){gate.remove();return;}
+ }catch(e){}
+ form.addEventListener('submit',async function(ev){
+  ev.preventDefault();error.classList.add('hidden');submit.disabled=true;submit.textContent='Verifico…';
+  try{
+   const r=await fetch('/api/license/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:input.value.trim()})});
+   const d=await r.json();
+   if(!r.ok)throw new Error(d.error||'Chiave non valida.');
+   gate.remove();
+  }catch(e){error.textContent=e.message;error.classList.remove('hidden');}
+  finally{submit.disabled=false;submit.textContent='Attiva licenza';}
+ });
+})();
+</script>
+
+</body></html>
