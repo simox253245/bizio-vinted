@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Amministrazione - Vinted Studio AI</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-100 text-slate-800">
+<main class="mx-auto max-w-4xl p-4 py-10">
+ <header class="mb-6"><h1 class="text-2xl font-bold">Vinted Studio AI · Admin</h1><p class="text-sm text-slate-500">Gestione delle licenze personali</p></header>
+ <section id="login" class="max-w-md rounded-2xl border bg-white p-6 shadow-sm">
+  <h2 class="font-semibold">Accesso amministratore</h2>
+  <form id="loginForm" class="mt-4 space-y-3">
+   <input id="password" type="password" required autocomplete="current-password" placeholder="Password amministratore" class="w-full rounded-lg border p-3">
+   <button class="w-full rounded-lg bg-slate-900 p-3 font-semibold text-white">Accedi</button>
+   <p id="loginError" class="hidden text-sm text-red-600"></p>
+  </form>
+ </section>
+ <section id="panel" class="hidden space-y-5">
+  <div class="flex items-center justify-between"><h2 class="text-lg font-semibold">Crea una licenza</h2><button id="logout" class="rounded-lg border bg-white px-3 py-2 text-sm">Esci</button></div>
+  <form id="createForm" class="grid gap-3 rounded-2xl border bg-white p-5 sm:grid-cols-2">
+   <label class="text-sm">Piano<select id="plan" class="mt-1 w-full rounded-lg border bg-white p-3"><option value="monthly">Mensile · €9,99</option><option value="annual">Annuale · €59,99</option><option value="lifetime">A vita · €99,99</option></select></label>
+   <label class="text-sm">Email cliente (facoltativa)<input id="email" type="email" class="mt-1 w-full rounded-lg border p-3" placeholder="cliente@email.it"></label>
+   <label class="text-sm sm:col-span-2">Note (facoltative)<input id="notes" class="mt-1 w-full rounded-lg border p-3" placeholder="Ordine, riferimento…"></label>
+   <button class="rounded-lg bg-teal-700 p-3 font-semibold text-white sm:col-span-2">Crea chiave licenza</button>
+   <div id="newKeyWrap" class="hidden rounded-xl bg-teal-50 p-4 sm:col-span-2"><p class="text-sm font-semibold">Nuova chiave — copiala e consegnala al cliente. Non sarà mostrata di nuovo.</p><code id="newKey" class="mt-2 block break-all text-lg font-bold"></code><button type="button" id="copyKey" class="mt-3 rounded-lg border bg-white px-3 py-2 text-sm">Copia chiave</button></div>
+   <p id="createError" class="hidden text-sm text-red-600 sm:col-span-2"></p>
+  </form>
+  <div class="rounded-2xl border bg-white p-5">
+   <div class="mb-4 flex items-center justify-between"><h2 class="font-semibold">Licenze esistenti</h2><button id="refresh" class="rounded-lg border px-3 py-2 text-sm">Aggiorna</button></div>
+   <div id="licenses" class="space-y-3 text-sm"></div>
+  </div>
+ </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function request(path,body,method){const r=await fetch(path,{method:method||'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'Errore '+r.status);return d;}
+function showPanel(){ $('login').classList.add('hidden');$('panel').classList.remove('hidden');loadLicenses(); }
+$('loginForm').onsubmit=async e=>{e.preventDefault();$('loginError').classList.add('hidden');try{await request('/api/admin/login',{password:$('password').value});$('password').value='';showPanel();}catch(err){$('loginError').textContent=err.message;$('loginError').classList.remove('hidden');}};
+$('logout').onclick=async()=>{await request('/api/admin/logout',{});$('panel').classList.add('hidden');$('login').classList.remove('hidden');};
+$('createForm').onsubmit=async e=>{e.preventDefault();$('createError').classList.add('hidden');$('newKeyWrap').classList.add('hidden');try{const d=await request('/api/admin/licenses',{plan:$('plan').value,customer_email:$('email').value,notes:$('notes').value});$('newKey').textContent=d.key;$('newKeyWrap').classList.remove('hidden');$('email').value='';$('notes').value='';loadLicenses();}catch(err){$('createError').textContent=err.message;$('createError').classList.remove('hidden');}};
+$('copyKey').onclick=()=>navigator.clipboard.writeText($('newKey').textContent);
+$('refresh').onclick=loadLicenses;
+async function loadLicenses(){const box=$('licenses');box.textContent='Caricamento…';try{const d=await request('/api/admin/licenses',null,'GET');box.replaceChildren();if(!d.licenses.length){box.textContent='Nessuna licenza creata.';return;}d.licenses.forEach(l=>{const row=document.createElement('div');row.className='flex flex-wrap items-center justify-between gap-3 border-b py-3';const info=document.createElement('div');const title=document.createElement('b');title.textContent=l.customer_email||'Cliente senza email';const meta=document.createElement('p');meta.className='text-slate-500';meta.textContent=l.plan+' · '+l.status+' · '+(l.expires_at?'Scade: '+new Date(l.expires_at).toLocaleDateString('it-IT'):'Senza scadenza');info.append(title,meta);row.append(info);if(l.status==='active'){const revoke=document.createElement('button');revoke.className='rounded-lg border border-red-200 px-3 py-2 text-red-700';revoke.textContent='Revoca';revoke.onclick=async()=>{if(confirm('Revocare questa licenza?')){await request('/api/admin/licenses/'+encodeURIComponent(l.id)+'/revoke',{});loadLicenses();}};row.append(revoke);}box.append(row);});}catch(err){box.textContent=err.message;if(err.message.includes('Accesso')){$('panel').classList.add('hidden');$('login').classList.remove('hidden');}}}
+request('/api/admin/licenses',null,'GET').then(showPanel).catch(()=>{});
+</script>
+</body></html>
